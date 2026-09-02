@@ -19,7 +19,7 @@ class ProductResource {
         $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         http_response_code(200);
-        echo json_encode(["records" => $items]);
+        echo json_encode(["records" => $items], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
     }
 
     // GET /api/v1/productos/{id}
@@ -38,7 +38,7 @@ class ProductResource {
                 "stock" => $this->product->stock,
                 "created_at" => $this->product->created_at,
                 "updated_at" => $this->product->updated_at
-            ]);
+            ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
         } else {
             http_response_code(404);
             echo json_encode(["message" => "Producto no encontrado"]);
