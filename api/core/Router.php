@@ -1,43 +1,52 @@
 <?php
 class Router {
-    private $routes = [];
-    private $version;
-    private $basePath;
+    private array $routes = [];
 
-    public function __construct($version = 'v1', $basePath = '') {
-        $this->version = $version;
-        $this->basePath = rtrim($basePath, '/');
+    public function add(string $method, string $path, callable $handler, array $middlewares = []): void {
+        $this->routes[] = compact('method', 'path', 'handler', 'middlewares');
     }
 
-    public function addRoute($method, $path, $handler) {
-        $this->routes[] = [
-            'method' => strtoupper($method),
-            'path' => "/api/{$this->version}" . $path,
-            'handler' => $handler
-        ];
-    }
+    public function dispatch(string $method, string $uri): void {
+        $path = parse_url($uri, PHP_URL_PATH) ?? '/';
 
-    public function dispatch() {
-        $method = $_SERVER['REQUEST_METHOD'];
-        $uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
-
-        if (!empty($this->basePath) && strpos($uri, $this->basePath) === 0) {
-            $uri = substr($uri, strlen($this->basePath));
+        // Ajusta base path cuando entras por /api/public/...
+        $basePath = '/api/public';
+        if (str_starts_with($path, $basePath)) {
+            $path = substr($path, strlen($basePath));
         }
 
-        $uri = '/' . ltrim($uri, '/');
+        $uri = '/' . trim($path, '/');
+        if ($uri === '') {
+            $uri = '/';
+        }
 
         foreach ($this->routes as $route) {
-            $pattern = preg_replace('/\{[a-zA-Z0-9_]+\}/', '([a-zA-Z0-9_-]+)', $route['path']);
-            $pattern = '#^' . $pattern . '$#';
+            if (strtoupper($route['method']) !== strtoupper($method)) {
+                continue;
+            }
 
-            if ($route['method'] === $method && preg_match($pattern, $uri, $matches)) {
-                array_shift($matches);
-                return call_user_func_array($route['handler'], $matches);
+            $pattern = preg_replace('#\{(\w+)\}#', '(?P<$1>[^/]+)', $route['path']);
+
+            if (preg_match('#^' . $pattern . '$#', $uri, $matches)) {
+                $params = array_filter($matches, 'is_string', ARRAY_FILTER_USE_KEY);
+
+                foreach ($route['middlewares'] as $middleware) {
+                    $result = $middleware();
+                    if ($result === false) {
+                        return; // middleware ya respondió (ej. 401)
+                    }
+                }
+
+                if (!empty($params)) {
+                    call_user_func($route['handler'], $params);
+                } else {
+                    call_user_func($route['handler']);
+                }
+                return;
             }
         }
 
         http_response_code(404);
-        echo json_encode(['message' => 'Ruta no encontrada', 'uri' => $uri]);
+        echo json_encode(['error' => 'Recurso no encontrado']);
     }
 }
