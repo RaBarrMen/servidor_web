@@ -1,0 +1,91 @@
+openapi: 3.0.0
+info:
+  title: API de Gestión de Tareas
+  version: 1.0.0
+servers:
+  - url: http://localhost/api/public/v2
+    description: Servidor PHP (Práctica Anterior)
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+components:
+  schemas:
+    Tarea:
+      type: object
+      required:
+        - titulo
+      properties:
+        id:
+          type: integer
+          example: 1
+        titulo:
+          type: string
+          example: Estudiar API-First
+        completada:
+          type: boolean
+          example: false
+        fecha_creacion:
+          type: string
+          format: date-time
+          example: "2026-09-07T10:00:00Z"
+security:
+  - bearerAuth: []
+paths:
+  /tareas:
+    get:
+      summary: Lista todas las tareas
+      responses:
+        '200':
+          description: Éxito
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Tarea'
+    post:
+      summary: Crea una nueva tarea
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                titulo:
+                  type: string
+                completada:
+                  type: boolean
+      responses:
+        '201':
+          description: Creada
+  /tareas/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+    get:
+      summary: Obtiene una tarea por ID
+      responses:
+        '200':
+          description: Éxito
+        '404':
+          description: No encontrado
+    put:
+      summary: Actualiza una tarea existente
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                completada:
+                  type: boolean
+      responses:
+        '200':
+          description: Actualizada
